@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Borsa AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0D0D1A; color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto; min-height: 100vh; }
+
+    .header { padding: 16px; padding-top: 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2D2D3F; position: sticky; top: 0; background: #0D0D1A; z-index: 10; }
+    .header h1 { font-size: 20px; }
+    .header .subtitle { font-size: 11px; color: #555; margin-top: 2px; }
+    .refresh-btn { background: #7C4DFF; border: none; color: #fff; padding: 8px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; }
+    .refresh-btn:disabled { opacity: 0.5; }
+
+    .tabs { display: flex; padding: 12px 16px; gap: 8px; border-bottom: 1px solid #2D2D3F; overflow-x: auto; }
+    .tab { background: #1E1E2E; border: 1px solid #2D2D3F; color: #888; padding: 6px 16px; border-radius: 20px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .tab.active { background: #7C4DFF; border-color: #7C4DFF; color: #fff; font-weight: 600; }
+
+    .search { margin: 12px 16px; background: #1E1E2E; border: 1px solid #2D2D3F; border-radius: 10px; padding: 10px 14px; color: #fff; font-size: 14px; width: calc(100% - 32px); }
+    .search::placeholder { color: #555; }
+
+    .loading { text-align: center; padding: 60px 20px; color: #888; }
+    .loading .spinner { width: 40px; height: 40px; border: 3px solid #2D2D3F; border-top-color: #7C4DFF; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .card { background: #1E1E2E; border: 1px solid #2D2D3F; border-radius: 12px; margin: 8px 16px; padding: 14px; cursor: pointer; transition: border-color 0.2s; }
+    .card:active { border-color: #7C4DFF; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+    .symbol { font-size: 18px; font-weight: bold; }
+    .price { font-size: 14px; color: #aaa; margin-top: 2px; }
+    .card-right { text-align: right; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; color: #000; margin-bottom: 4px; }
+    .change { font-size: 13px; font-weight: 600; }
+
+    .targets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; border-top: 1px solid #2D2D3F; padding-top: 10px; }
+    .target { text-align: center; }
+    .target-label { font-size: 9px; color: #666; margin-bottom: 2px; }
+    .target-value { font-size: 11px; font-weight: 600; }
+
+    /* Detay modal */
+    .modal { display: none; position: fixed; inset: 0; background: #0D0D1A; overflow-y: auto; z-index: 100; animation: slideUp 0.25s ease; }
+    .modal.open { display: block; }
+    @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .modal-header { padding: 16px; padding-top: 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #2D2D3F; position: sticky; top: 0; background: #0D0D1A; z-index: 10; }
+    .back-btn { background: none; border: none; color: #7C4DFF; font-size: 16px; cursor: pointer; padding: 4px; }
+    .modal-symbol { font-size: 22px; font-weight: bold; flex: 1; }
+    .modal-price { text-align: center; padding: 20px; }
+    .modal-price .big { font-size: 36px; font-weight: bold; }
+    .modal-price .chg { font-size: 18px; margin-top: 4px; }
+    .section { margin: 16px; background: #1E1E2E; border: 1px solid #2D2D3F; border-radius: 12px; padding: 14px; }
+    .section-title { font-size: 14px; font-weight: bold; margin-bottom: 12px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .box { background: #0D0D1A; border-radius: 10px; padding: 12px; text-align: center; border: 1px solid #2D2D3F; }
+    .box-label { font-size: 11px; color: #888; }
+    .box-value { font-size: 18px; font-weight: bold; margin: 4px 0; }
+    .box-note { font-size: 10px; color: #555; }
+    .stop-box { background: #1A0000; border-radius: 10px; padding: 12px; text-align: center; border: 1px solid #D50000; margin-top: 10px; }
+    .ind-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #2D2D3F; font-size: 14px; }
+    .ind-row:last-child { border-bottom: none; }
+    .ind-label { color: #888; }
+    .signal-item { display: flex; gap: 8px; margin-bottom: 8px; font-size: 13px; color: #ccc; }
+    .signal-dot { color: #7C4DFF; flex-shrink: 0; }
+    .score-row { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid #2D2D3F; margin-top: 8px; font-size: 14px; }
+    .warning { margin: 16px; padding: 12px; background: #1A1500; border: 1px solid #FFB300; border-radius: 10px; font-size: 11px; color: #FFB300; line-height: 1.6; }
+
+    /* AI Durumu */
+    .ai-section { margin: 16px; background: #1E1E2E; border: 1px solid #2D2D3F; border-radius: 12px; padding: 14px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .stat-box { text-align: center; }
+    .stat-val { font-size: 22px; font-weight: bold; }
+    .stat-lbl { font-size: 10px; color: #666; margin-top: 2px; }
+    .weight-row { margin-bottom: 14px; }
+    .weight-info { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .weight-name { color: #ccc; }
+    .weight-val { font-weight: 600; }
+    .bar-bg { height: 6px; background: #0D0D1A; border-radius: 3px; overflow: hidden; }
+    .bar-fill { height: 6px; border-radius: 3px; transition: width 0.5s; }
+    .pred-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #2D2D3F; font-size: 13px; }
+    .pred-row:last-child { border-bottom: none; }
+    .learn-btn { background: #7C4DFF; border: none; color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 13px; cursor: pointer; width: 100%; margin-top: 12px; }
+    .learn-btn:disabled { opacity: 0.5; }
+
+    .empty { text-align: center; padding: 40px; color: #555; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Ana ekran -->
+  <div id="main-screen">
+    <div class="header">
+      <div>
+        <h1>📈 Borsa AI</h1>
+        <div class="subtitle" id="update-time">Yükleniyor...</div>
+      </div>
+      <button class="refresh-btn" id="refresh-btn" onclick="loadStocks()">Yenile</button>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="setTab('all', this)">Tümü</div>
+      <div class="tab" onclick="setTab('buy', this)">AL</div>
+      <div class="tab" onclick="setTab('sell', this)">SAT</div>
+      <div class="tab" onclick="setTab('hold', this)">BEKLE</div>
+      <div class="tab" onclick="setTab('ai', this)">🧠 AI Durumu</div>
+    </div>
+
+    <input class="search" id="search" placeholder="Hisse ara... GARAN, THYAO..." oninput="filterStocks()" />
+
+    <div id="stock-list">
+      <div class="loading">
+        <div class="spinner"></div>
+        <div>BIST30 analiz ediliyor...</div>
+        <div style="font-size:12px;margin-top:8px;color:#555">Bu işlem ~30-60 saniye sürebilir</div>
+      </div>
+    </div>
+
+    <!-- AI Durumu paneli -->
+    <div id="ai-panel" style="display:none">
+      <div class="ai-section">
+        <div class="section-title">📈 Genel Başarı</div>
+        <div class="stats-grid" id="ai-stats"></div>
+      </div>
+      <div class="ai-section">
+        <div class="section-title">⚖️ İndikatör Ağırlıkları</div>
+        <div style="font-size:11px;color:#666;margin-bottom:12px">Başarılı indikatör daha yüksek ağırlık alır</div>
+        <div id="ai-weights"></div>
+        <button class="learn-btn" id="learn-btn" onclick="triggerLearn()">▶ Öğrenme Döngüsünü Başlat</button>
+      </div>
+      <div class="ai-section">
+        <div class="section-title">📋 Son Tahminler</div>
+        <div id="ai-predictions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detay modal -->
+  <div class="modal" id="detail-modal">
+    <div class="modal-header">
+      <button class="back-btn" onclick="closeDetail()">← Geri</button>
+      <div class="modal-symbol" id="d-symbol"></div>
+      <span class="badge" id="d-badge"></span>
+    </div>
+    <div class="modal-price">
+      <div class="big" id="d-price"></div>
+      <div class="chg" id="d-change"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">💰 İşlem Hedefleri</div>
+      <div class="grid2">
+        <div class="box">
+          <div class="box-label">Alım Fiyatı</div>
+          <div class="box-value" id="d-buy" style="color:#00C853"></div>
+          <div class="box-note">%1.5 altından al</div>
+        </div>
+        <div class="box">
+          <div class="box-label">Satış Hedefi</div>
+          <div class="box-value" id="d-sell" style="color:#FF6D00"></div>
+          <div class="box-note">%3 kâr hedefi</div>
+        </div>
+      </div>
+      <div class="stop-box">
+        <div class="box-label">⛔ Stop Loss</div>
+        <div class="box-value" id="d-stop" style="color:#D50000;font-size:22px"></div>
+        <div class="box-note">Bu fiyata düşerse sat — zararı kes</div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-title">📊 Destek & Direnç (20 Gün)</div>
+      <div class="grid2">
+        <div class="box"><div class="box-label">Destek</div><div class="box-value" id="d-sup" style="color:#00C853"></div></div>
+        <div class="box"><div class="box-label">Direnç</div><div class="box-value" id="d-res" style="color:#FF6D00"></div></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-title">🔬 Teknik İndikatörler</div>
+      <div class="ind-row"><span class="ind-label">RSI (14)</span><span id="d-rsi"></span></div>
+      <div class="ind-row"><span class="ind-label">MACD</span><span id="d-macd"></span></div>
+      <div class="ind-row"><span class="ind-label">Hacim</span><span id="d-vol"></span></div>
+    </div>
+    <div class="section">
+      <div class="section-title">📡 Sinyal Nedenleri</div>
+      <div id="d-signals"></div>
+      <div class="score-row">
+        <span style="color:#888">Toplam Skor</span>
+        <span id="d-score" style="font-size:20px;font-weight:bold"></span>
+      </div>
+    </div>
+    <div class="warning">⚠️ Bu uygulama yatırım tavsiyesi vermez. Teknik analiz geçmiş verilere dayanır, gelecekteki fiyatları garanti etmez.</div>
+    <div style="height:40px"></div>
+  </div>
+</div>
+
+<script>
+  const ACTION_COLORS = { STRONG_BUY:'#00C853', BUY:'#69F0AE', HOLD:'#FFB300', SELL:'#FF6D00', STRONG_SELL:'#D50000' };
+  const ACTION_LABELS = { STRONG_BUY:'GÜÇLÜ AL', BUY:'AL', HOLD:'BEKLE', SELL:'SAT', STRONG_SELL:'GÜÇLÜ SAT' };
+  const IND_NAMES = { rsi:'RSI (14)', macd:'MACD', bollinger:'Bollinger Bands', ema:'EMA 20/50' };
+
+  let allStocks = [];
+  let currentTab = 'all';
+
+  async function loadStocks() {
+    const btn = document.getElementById('refresh-btn');
+    btn.disabled = true;
+    btn.textContent = '⏳';
+    document.getElementById('stock-list').innerHTML = `
+      <div class="loading">
+        <div class="spinner"></div>
+        <div>BIST30 analiz ediliyor...</div>
+        <div style="font-size:12px;margin-top:8px;color:#555">~30-60 saniye sürebilir</div>
+      </div>`;
+    try {
+      const res = await fetch('/api/stocks');
+      const data = await res.json();
+      allStocks = data.stocks;
+      const t = new Date();
+      document.getElementById('update-time').textContent =
+        `${t.toLocaleTimeString('tr-TR')} güncellendi · ${allStocks.length} hisse`;
+      filterStocks();
+    } catch(e) {
+      document.getElementById('stock-list').innerHTML =
+        `<div class="empty">❌ Sunucuya bağlanılamadı</div>`;
+    }
+    btn.disabled = false;
+    btn.textContent = 'Yenile';
+  }
+
+  function setTab(tab, el) {
+    currentTab = tab;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('search').style.display = tab === 'ai' ? 'none' : 'block';
+    document.getElementById('ai-panel').style.display = tab === 'ai' ? 'block' : 'none';
+    document.getElementById('stock-list').style.display = tab === 'ai' ? 'none' : 'block';
+    if (tab === 'ai') loadAI();
+    else filterStocks();
+  }
+
+  function filterStocks() {
+    const q = document.getElementById('search').value.toUpperCase();
+    let list = allStocks;
+    if (currentTab === 'buy') list = list.filter(s => s.action_en === 'BUY' || s.action_en === 'STRONG_BUY');
+    else if (currentTab === 'sell') list = list.filter(s => s.action_en === 'SELL' || s.action_en === 'STRONG_SELL');
+    else if (currentTab === 'hold') list = list.filter(s => s.action_en === 'HOLD');
+    if (q) list = list.filter(s => s.symbol.includes(q));
+    renderStocks(list);
+  }
+
+  function renderStocks(stocks) {
+    if (!stocks.length) {
+      document.getElementById('stock-list').innerHTML = '<div class="empty">Hisse bulunamadı</div>';
+      return;
+    }
+    document.getElementById('stock-list').innerHTML = stocks.map(s => {
+      const color = ACTION_COLORS[s.action_en] || '#9E9E9E';
+      const chgColor = s.change_pct >= 0 ? '#00C853' : '#D50000';
+      return `
+        <div class="card" onclick="openDetail(${JSON.stringify(s).replace(/"/g,'&quot;')})">
+          <div class="card-top">
+            <div>
+              <div class="symbol">${s.symbol}</div>
+              <div class="price">${s.current_price?.toFixed(2)} ₺</div>
+            </div>
+            <div class="card-right">
+              <div class="badge" style="background:${color}">${ACTION_LABELS[s.action_en]}</div><br>
+              <span class="change" style="color:${chgColor}">${s.change_pct >= 0 ? '+' : ''}${s.change_pct?.toFixed(2)}%</span>
+            </div>
+          </div>
+          <div class="targets">
+            <div class="target"><div class="target-label">Al Hedefi</div><div class="target-value" style="color:#00C853">${s.buy_at?.toFixed(2)}₺</div></div>
+            <div class="target"><div class="target-label">Sat Hedefi</div><div class="target-value" style="color:#FF6D00">${s.sell_target?.toFixed(2)}₺</div></div>
+            <div class="target"><div class="target-label">Stop Loss</div><div class="target-value" style="color:#D50000">${s.stop_loss?.toFixed(2)}₺</div></div>
+            <div class="target"><div class="target-label">RSI</div><div class="target-value" style="color:${s.rsi<30?'#00C853':s.rsi>70?'#D50000':'#fff'}">${s.rsi?.toFixed(1)}</div></div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function openDetail(s) {
+    const color = ACTION_COLORS[s.action_en] || '#9E9E9E';
+    const chgColor = s.change_pct >= 0 ? '#00C853' : '#D50000';
+    document.getElementById('d-symbol').textContent = s.symbol;
+    document.getElementById('d-badge').textContent = ACTION_LABELS[s.action_en];
+    document.getElementById('d-badge').style.background = color;
+    document.getElementById('d-price').textContent = s.current_price?.toFixed(2) + ' ₺';
+    document.getElementById('d-change').textContent = (s.change_pct >= 0 ? '+' : '') + s.change_pct?.toFixed(2) + '%';
+    document.getElementById('d-change').style.color = chgColor;
+    document.getElementById('d-buy').textContent = s.buy_at?.toFixed(2) + ' ₺';
+    document.getElementById('d-sell').textContent = s.sell_target?.toFixed(2) + ' ₺';
+    document.getElementById('d-stop').textContent = s.stop_loss?.toFixed(2) + ' ₺';
+    document.getElementById('d-sup').textContent = s.support?.toFixed(2) + ' ₺';
+    document.getElementById('d-res').textContent = s.resistance?.toFixed(2) + ' ₺';
+    const rsiColor = s.rsi < 30 ? '#00C853' : s.rsi > 70 ? '#D50000' : '#fff';
+    document.getElementById('d-rsi').innerHTML = `<span style="color:${rsiColor}">${s.rsi?.toFixed(1)}${s.rsi<30?' (Aşırı Satım)':s.rsi>70?' (Aşırı Alım)':''}</span>`;
+    document.getElementById('d-macd').innerHTML = `<span style="color:${s.macd>0?'#00C853':'#D50000'}">${s.macd?.toFixed(4)}</span>`;
+    document.getElementById('d-vol').textContent = (s.volume/1000000).toFixed(2) + 'M (×' + s.volume_ratio?.toFixed(1) + ' ort.)';
+    document.getElementById('d-signals').innerHTML = (s.signals||[]).map(sig =>
+      `<div class="signal-item"><span class="signal-dot">•</span><span>${sig}</span></div>`
+    ).join('');
+    const sc = s.score;
+    document.getElementById('d-score').textContent = (sc > 0 ? '+' : '') + sc;
+    document.getElementById('d-score').style.color = color;
+    document.getElementById('detail-modal').classList.add('open');
+    window.scrollTo(0, 0);
+  }
+
+  function closeDetail() {
+    document.getElementById('detail-modal').classList.remove('open');
+  }
+
+  async function loadAI() {
+    try {
+      const res = await fetch('/api/learning/status');
+      const data = await res.json();
+      const o = data.overall;
+      document.getElementById('ai-stats').innerHTML = `
+        <div class="stat-box"><div class="stat-val">${o.total_predictions}</div><div class="stat-lbl">Toplam</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#00C853">${o.correct}</div><div class="stat-lbl">Doğru</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#7C4DFF">${o.accuracy_pct != null ? '%'+o.accuracy_pct : '—'}</div><div class="stat-lbl">İsabet</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#FFB300">${o.pending}</div><div class="stat-lbl">Bekliyor</div></div>`;
+
+      document.getElementById('ai-weights').innerHTML = data.weights.map(w => {
+        const pct = Math.max(2, ((w.weight - 0.2) / 2.8) * 100);
+        const color = w.weight > 1.2 ? '#00C853' : w.weight < 0.8 ? '#D50000' : '#FFB300';
+        return `
+          <div class="weight-row">
+            <div class="weight-info">
+              <span class="weight-name">${IND_NAMES[w.indicator]||w.indicator}</span>
+              <span class="weight-val">${w.weight.toFixed(3)}${w.accuracy_pct!=null?' · %'+w.accuracy_pct+' isabet':' · veri yok'}</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div>
+          </div>`;
+      }).join('');
+
+      const preds = data.recent_predictions;
+      if (!preds.length) {
+        document.getElementById('ai-predictions').innerHTML = '<div style="color:#555;font-size:13px">Henüz tahmin yok. BIST30 listesini yüklediğinde tahminler kaydedilir.</div>';
+      } else {
+        document.getElementById('ai-predictions').innerHTML = preds.map(p => {
+          const ac = ACTION_COLORS[p.action_en]||'#fff';
+          const result = p.checked
+            ? `<div style="color:${p.correct?'#00C853':'#D50000'};font-weight:bold">${p.correct?'✓ Doğru':'✗ Yanlış'}</div>
+               <div style="color:${p.actual_change_pct>0?'#00C853':'#D50000'};font-size:11px">${p.actual_change_pct>0?'+':''}${p.actual_change_pct?.toFixed(2)}%</div>`
+            : '<div style="color:#666">⏳ Bekliyor</div>';
+          return `
+            <div class="pred-row">
+              <div><b>${p.symbol}</b><br><span style="color:#666;font-size:11px">${p.date}</span></div>
+              <div style="text-align:center"><span style="color:${ac};font-weight:bold;font-size:12px">${ACTION_LABELS[p.action_en]||p.action_en}</span><br><span style="color:#888;font-size:11px">${p.price_at?.toFixed(2)}₺</span></div>
+              <div style="text-align:right">${result}</div>
+            </div>`;
+        }).join('');
+      }
+    } catch { document.getElementById('ai-stats').innerHTML = '<div style="color:#FF5252">Bağlantı hatası</div>'; }
+  }
+
+  async function triggerLearn() {
+    const btn = document.getElementById('learn-btn');
+    btn.disabled = true;
+    btn.textContent = '⏳ Öğreniyor...';
+    try {
+      await fetch('/api/learn', { method: 'POST' });
+      setTimeout(() => { loadAI(); btn.disabled=false; btn.textContent='▶ Öğrenme Döngüsünü Başlat'; }, 4000);
+    } catch { btn.disabled=false; btn.textContent='▶ Öğrenme Döngüsünü Başlat'; }
+  }
+
+  // Sayfa yüklenince başlat
+  loadStocks();
+  // 5 dakikada bir otomatik yenile
+  setInterval(loadStocks, 5 * 60 * 1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+yfinance
+pandas
+pandas-ta
+numpy
+httpx
+python-dotenv
+aiofiles
+apscheduler
